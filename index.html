@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Demo NFTs — Tienda (inspirada en Mattelsa) — VIP & Coleccionables</title>
+<meta name="description" content="Demo local de NFTs para prendas digitales, VIP, descuentos y experiencias. Simulación educativa, sin blockchain real." />
+<style>
+  :root{
+    --bg:#0f1724; --card:#0b1b2b; --accent:#ff6b6b; --muted:#9fb0c8; --glass: rgba(255,255,255,0.03);
+    --success:#16a34a; --danger:#ef4444;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#071129 0%, #071826 60%);color:#e6f0fb;min-height:100vh;padding:18px;}
+  header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  header img{height:48px;border-radius:8px;background:#fff;padding:6px}
+  h1{font-size:20px;margin:0}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}
+  .panel{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 20px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.03)}
+  .small{font-size:13px;color:var(--muted)}
+  label{display:block;font-size:13px;margin-bottom:6px;color:#d7e7ff}
+  input,select,button{font:inherit;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+  button.primary{background:linear-gradient(90deg,var(--accent),#ff8a6b);border:none;color:#061220;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+  .catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), var(--glass));padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+  .thumb{height:140px;background:#072033;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:600}
+  .meta{margin-top:8px}
+  .muted{color:var(--muted);font-size:13px}
+  .pill{display:inline-block;padding:6px 8px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:12px;border:1px solid rgba(255,255,255,0.02)}
+  .row{display:flex;gap:8px;align-items:center}
+  .wallets{display:flex;gap:8px;flex-wrap:wrap}
+  pre{background:#03121b;padding:10px;border-radius:8px;overflow:auto;font-size:12px;color:#bfe7ff}
+  .vip-badge{background:linear-gradient(90deg,#ffd166,#ff6b6b);color:#061220;padding:6px 10px;border-radius:999px;font-weight:700}
+  .center{text-align:center}
+  footer{margin-top:18px;color:var(--muted);font-size:13px}
+  .qr{width:110px;height:110px;border-radius:8px;background:#061220;display:inline-block}
+  .limit{font-weight:700;color:#ffd6d6}
+  a.link{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <img src="" alt="Logo (demo)" aria-hidden="true" />
+  <div>
+    <h1>Demo NFTs — Ropa & Prendas Digitales (demo local)</h1>
+    <div class="small">Inspirado en sitio de ropa con categorías hombre/mujer/gorras (demo sin afiliación). Simulación local.</div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Lado izquierdo: controles / wallet / VIP -->
+  <aside class="panel" aria-labelledby="panel-title">
+    <h2 id="panel-title">Controles rápidos</h2>
+
+    <div style="margin:10px 0">
+      <label>Tu "cartera" local (nombre).</label>
+      <input id="walletName" placeholder="ej: carmen-demo" />
+      <div class="small" style="margin-top:6px">El nombre no sale de tu equipo; sirve para simular dueños.</div>
+    </div>
+
+    <div style="margin-top:12px">
+      <label>Acceso VIP (código):</label>
+      <div class="row">
+        <input id="vipCode" placeholder="ingresa código VIP" />
+        <button class="primary" id="btnJoinVIP">Unirse</button>
+      </div>
+      <div id="vipStatus" class="small" style="margin-top:6px">Sin membresía VIP.</div>
+    </div>
+
+    <hr style="margin:12px 0;border-color:rgba(255,255,255,0.03)" />
+
+    <div>
+      <label>Monedas demo (mattCoin)</label>
+      <div class="row">
+        <input id="mintCoins" type="number" placeholder="50" />
+        <button id="btnAddCoins" class="ghost">Añadir</button>
+      </div>
+      <div class="small" id="coinBalance">Balance: 0 mattCoin</div>
+    </div>
+
+    <hr style="margin:12px 0;border-color:rgba(255,255,255,0.03)" />
+
+    <div>
+      <label>Acciones</label>
+      <div class="row" style="margin-top:8px">
+        <button id="btnExport" class="ghost">Exportar estado (JSON)</button>
+        <button id="btnReset" class="ghost">Reset demo</button>
+      </div>
+    </div>
+
+    <hr style="margin:12px 0;border-color:rgba(255,255,255,0.03)" />
+
+    <div>
+      <h3 class="small">Tu wallet local</h3>
+      <div id="ownerInfo" class="muted">Nadie seleccionado</div>
+      <div style="margin-top:8px" id="ownedList"></div>
+    </div>
+  </aside>
+
+  <!-- Contenido principal: catálogo / acciones -->
+  <main>
+    <section class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <span class="pill">Categorías: Hombre • Mujer • Cosas (gorras)</span>
+          <span class="pill" style="margin-left:8px">Edición limitada: <span id="globalLimited" class="limit">ON</span></span>
+        </div>
+        <div class="row">
+          <button id="btnShowMyTokens" class="ghost">Mis NFTs</button>
+          <button id="btnOpenVIPArea" class="primary">Entrar Zona VIP</button>
+        </div>
+      </div>
+
+      <h3 style="margin-top:12px">Catálogo — Colecciones</h3>
+      <div class="catalog" id="catalog"></div>
+    </section>
+
+    <section class="panel" style="margin-top:12px">
+      <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+        <h3>Interacciones y experiencias</h3>
+        <div class="muted">Gira la ruleta para descuentos; desbloquea skins VIP</div>
+      </div>
+
+      <div style="margin-top:10px" class="row">
+        <button id="btnSpin" class="primary">Girar ruleta</button>
+        <div id="spinResult" class="muted" style="margin-left:8px">—</div>
+      </div>
+
+      <hr style="margin:12px 0;border-color:rgba(255,255,255,0.03)" />
+
+      <div>
+        <h4 class="small">Transferir NFT (simulado)</h4>
+        <div class="row" style="gap:6px">
+          <select id="selectMyTokens"></select>
+          <input id="transferTo" placeholder="destino (nombre cartera)" />
+          <button id="btnTransfer" class="ghost">Transferir</button>
+        </div>
+        <div class="small" style="margin-top:8px">Las transferencias actualizan el dueño en localStorage.</div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:12px">
+      <h3>Inspector / JSON de token</h3>
+      <div class="row" style="gap:12px;align-items:flex-start">
+        <div style="flex:1">
+          <label>Selecciona token</label>
+          <select id="tokenInspector"></select>
+          <div style="margin-top:8px" id="tokenActions"></div>
+        </div>
+        <div style="flex:1">
+          <label>Metadata (JSON)</label>
+          <pre id="tokenJson" aria-live="polite">{ }</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="small">
+  Nota: DEMO local — no almacena información fuera de tu navegador. Para usar logos reales o imágenes: arrastra/arréglalas en el catálogo (ver instrucciones).
+</footer>
+
+<script>
+/* ===========================
+   Demo NFT — Estado y datos
+   =========================== */
+
+/*
+  Estructura de token (metadata):
+  {
+    tokenId: "TKN-...",
+    name: "Camiseta Blanca (avatar)",
+    category: "hombre|mujer|cosas",
+    edition: 1,
+    maxEdition: 5,
+    description: "...",
+    image: "data:image/png;base64,..." or URL,
+    owner: "cartera-nombre",
+    mintedAt: ISO,
+    fingerprint: SHA256Hex(metadataJSON),
+    perks: { discountCode: "MATT10", vip: true, experience: "ruleta-bonus" }
+  }
+*/
+
+const LS_KEY = "mattelsa_demo_state_v1";
+// supply / seed products inspired by site (camiseta, gorra...)
+const SEED_PRODUCTS = [
+  { id: "shirt-white", name: "Camiseta 'Basic' (digital)", category: "hombre", price: 0, imgLabel: "Camiseta", editionMax: 50, perks:{discount:"CAMI10"} },
+  { id: "cap-urban", name: "Gorra 'Urban' (digital)", category: "cosas", price: 0, imgLabel: "Gorra", editionMax: 30, perks:{discount:"GORRA5"} },
+  { id: "dress-vip", name: "Prenda VIP 'Glow' (avatar)", category: "mujer", price: 0, imgLabel: "VIP Skin", editionMax: 10, perks:{vip:true, discount:"VIP20"} },
+];
+
+let state = {
+  wallets: {},   // {name: {coins: number, tokens: [tokenId,...]}}
+  tokens: {},    // tokenId -> metadata
+  products: {},  // productId -> {remaining, seed}
+  vipCodes: ["MATT-VIP-2025"], // códigos vip válidos (demo)
+  me: null
+};
+
+// helpers: persist / load
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function load(){
+  const raw = localStorage.getItem(LS_KEY);
+  if(raw){
+    try{ state = JSON.parse(raw); }catch(e){ console.warn(e); }
+  } else {
+    // init from seed
+    SEED_PRODUCTS.forEach(p=>{
+      state.products[p.id] = { remaining: p.editionMax, seed: p };
+    });
+    save();
+  }
+}
+load();
+
+/* -------------------------
+   Utils: id, sha256, qr
+   ------------------------- */
+function rndHex(len=6){ return Math.random().toString(36).slice(2, 2+len).toUpperCase(); }
+async function sha256Hex(str){
+  const data = new TextEncoder().encode(str);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const arr = Array.from(new Uint8Array(hashBuffer));
+  return arr.map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+function formatTS(){ return new Date().toISOString(); }
+
+/* -------------------------
+   UI: render catálogo
+   ------------------------- */
+const catalogEl = document.getElementById("catalog");
+const ownerInfo = document.getElementById("ownerInfo");
+const ownedList = document.getElementById("ownedList");
+const coinBalanceEl = document.getElementById("coinBalance");
+const vipStatus = document.getElementById("vipStatus");
+
+function renderCatalog(){
+  catalogEl.innerHTML = "";
+  Object.values(state.products).forEach(prodRec=>{
+    const p = prodRec.seed;
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="thumb center" aria-hidden="true">${p.imgLabel}</div>
+      <div class="meta">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>${p.name}</strong>
+          <span class="pill">${p.category}</span>
+        </div>
+        <div class="small" style="margin-top:6px">Disponibles: <strong>${prodRec.remaining}</strong></div>
+        <div style="margin-top:8px" class="row">
+          <button class="ghost" data-action="preview" data-id="${p.id}">Previsualizar</button>
+          <button class="primary" data-action="mint" data-id="${p.id}" ${prodRec.remaining<=0?'disabled':''}>Mint (simulado)</button>
+        </div>
+      </div>
+    `;
+    catalogEl.appendChild(card);
+  });
+  mountActions();
+}
+
+function mountActions(){
+  catalogEl.querySelectorAll("button").forEach(btn=>{
+    btn.onclick = async (e)=>{
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if(action==="preview") return previewProduct(id);
+      if(action==="mint") return mintProduct(id);
+    };
+  });
+}
+
+/* -------------------------
+   Wallet / VIP / coins
+   ------------------------- */
+document.getElementById("walletName").addEventListener("change", e=>{
+  const v = e.target.value.trim();
+  if(!v) return;
+  if(!state.wallets[v]) state.wallets[v] = { coins: 0, tokens: [] };
+  state.me = v;
+  save(); renderOwner();
+});
+document.getElementById("btnAddCoins").onclick = ()=>{
+  const n = parseInt(document.getElementById("mintCoins").value||"0",10);
+  if(!state.me){ alert("Selecciona nombre de cartera primero."); return; }
+  if(n<=0){ alert("Ingresa número > 0"); return; }
+  state.wallets[state.me].coins += n;
+  save(); renderOwner();
+};
+document.getElementById("btnExport").onclick = ()=> {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = "matt_demo_state.json"; a.click();
+  URL.revokeObjectURL(url);
+};
+document.getElementById("btnReset").onclick = ()=>{
+  if(!confirm("Resetear demo (borra datos en este navegador)?")) return;
+  localStorage.removeItem(LS_KEY);
+  location.reload();
+};
+
+document.getElementById("btnJoinVIP").onclick = ()=>{
+  const code = document.getElementById("vipCode").value.trim();
+  if(!state.me){ alert("Pulsa primero tu nombre de cartera"); return; }
+  if(!code){ alert("Ingresa código VIP demo"); return; }
+  if(state.vipCodes.includes(code)){
+    // añadir bandera VIP a wallet (simulado)
+    state.wallets[state.me].vip = true;
+    state.wallets[state.me].vipCode = code;
+    save(); renderOwner();
+    alert("Membresía VIP activada (simulada).");
+  } else {
+    alert("Código VIP inválido (demo).");
+  }
+};
+
+/* -------------------------
+   Minting simulado
+   ------------------------- */
+async function mintProduct(productId){
+  if(!state.me){ alert("Selecciona nombre de cartera (arriba)."); return; }
+  const pRec = state.products[productId];
+  if(!pRec) return alert("Producto no encontrado.");
+  if(pRec.remaining<=0) return alert("Edición agotada.");
+  // crear metadata
+  const tokenId = "TKN-" + Date.now().toString(36).toUpperCase() + "-" + rndHex(4);
+  const meta = {
+    tokenId,
+    productId,
+    name: pRec.seed.name,
+    category: pRec.seed.category,
+    editionAt: formatTS(),
+    editionNumber: pRec.seed.editionMax - pRec.remaining + 1,
+    editionMax: pRec.seed.editionMax,
+    owner: state.me,
+    description: `Prenda digital de demo: ${pRec.seed.name}`,
+    image: null, // generaremos placeholder dataURL
+    perks: pRec.seed.perks || {}
+  };
+  // placeholder image: SVG dataURL with label
+  meta.image = svgDataUrl(220,140, pRec.seed.imgLabel + " • #" + meta.editionNumber);
+  // fingerprint: hash of metadata minimal
+  const f = await sha256Hex(JSON.stringify({tokenId:meta.tokenId,name:meta.name,edition:meta.editionNumber}));
+  meta.fingerprint = f;
+  // store
+  state.tokens[tokenId] = meta;
+  if(!state.wallets[state.me]) state.wallets[state.me] = {coins:0,tokens:[]};
+  state.wallets[state.me].tokens.push(tokenId);
+  pRec.remaining -= 1;
+  // if product has small supply left, auto-generate a "limited edition" badge or event
+  if(pRec.remaining===0){
+    // create a "mint sold out" event token (optional)
+    console.info("Edición agotada:", productId);
+  }
+  save();
+  renderCatalog(); renderOwner(); populateTokenSelectors();
+  alert(`Mint OK — token ${tokenId} (simulado). Huella: ${f.slice(0,10)}...`);
+}
+
+/* -------------------------
+   Preview: modal-like (simple)
+   ------------------------- */
+function previewProduct(productId){
+  const r = state.products[productId];
+  if(!r) return;
+  alert(`Previsualizar: ${r.seed.name}\nDisponibles: ${r.remaining}\nEdición máxima: ${r.seed.editionMax}\nPerks: ${JSON.stringify(r.seed.perks)}`);
+}
+
+/* -------------------------
+   Render owner info / tokens
+   ------------------------- */
+function renderOwner(){
+  const me = state.me;
+  if(!me){ ownerInfo.textContent = "Nadie seleccionado"; ownedList.innerHTML = ""; coinBalanceEl.textContent = "Balance: 0 mattCoin"; vipStatus.textContent = "Sin membresía VIP."; return; }
+  ownerInfo.innerHTML = `<strong>${me}</strong> <span style="margin-left:8px" class="pill">${state.wallets[me].vip? 'VIP':'Standard'}</span>`;
+  coinBalanceEl.textContent = `Balance: ${state.wallets[me].coins || 0} mattCoin`;
+  vipStatus.textContent = state.wallets[me].vip ? `VIP activo (código ${state.wallets[me].vipCode})` : "Sin membresía VIP.";
+  // list tokens
+  const tokens = state.wallets[me].tokens || [];
+  if(!tokens.length){ ownedList.innerHTML = `<div class="small">No posee NFTs aún.</div>`; }
+  else {
+    ownedList.innerHTML = tokens.map(tid=>{
+      const m = state.tokens[tid];
+      return `<div class="row" style="justify-content:space-between;margin-top:8px">
+        <div><strong>${m.name}</strong><div class="muted" style="font-size:12px">#${m.editionNumber}/${m.editionMax} • ${m.tokenId}</div></div>
+        <div style="text-align:right">
+          <button class="ghost" data-token="${tid}" data-act="inspect">Inspeccionar</button>
+          <button class="ghost" data-token="${tid}" data-act="qrcode">QR</button>
+        </div>
+      </div>`;
+    }).join("");
+    // attach actions
+    ownedList.querySelectorAll("button").forEach(b=>{
+      b.onclick = (e)=>{
+        const tid = b.dataset.token;
+        if(b.dataset.act==="inspect") return selectTokenInInspector(tid);
+        if(b.dataset.act==="qrcode") return showQRForToken(tid);
+      };
+    });
+  }
+}
+
+/* -------------------------
+   Token inspector / transfer
+   ------------------------- */
+const tokenInspector = document.getElementById("tokenInspector");
+const tokenJson = document.getElementById("tokenJson");
+const tokenActions = document.getElementById("tokenActions");
+const selectMyTokens = document.getElementById("selectMyTokens");
+
+function populateTokenSelectors(){
+  // inspector select
+  tokenInspector.innerHTML = "<option value=''>-- seleccionar token --</option>";
+  selectMyTokens.innerHTML = "<option value=''>-- seleccionar --</option>";
+  Object.keys(state.tokens).forEach(tid=>{
+    const m = state.tokens[tid];
+    const label = `${m.name} • ${tid.slice(0,8)} • ${m.owner}`;
+    tokenInspector.innerHTML += `<option value="${tid}">${label}</option>`;
+    selectMyTokens.innerHTML += `<option value="${tid}">${label}</option>`;
+  });
+}
+tokenInspector.onchange = ()=>{
+  const tid = tokenInspector.value;
+  if(!tid) { tokenJson.textContent = "{}"; tokenActions.innerHTML=""; return; }
+  const m = state.tokens[tid];
+  tokenJson.textContent = JSON.stringify(m, null, 2);
+  tokenActions.innerHTML = `
+    <div style="margin-top:8px">
+      <button id="btnDownloadMeta" class="ghost">Descargar metadata JSON</button>
+      <button id="btnCopyFinger" class="ghost">Copiar fingerprint</button>
+      <button id="btnMakeQRCode" class="ghost">Generar QR token</button>
+    </div>
+  `;
+  document.getElementById("btnDownloadMeta").onclick = ()=> {
+    const blob = new Blob([JSON.stringify(m,null,2)], {type:"application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${m.tokenId}.json`; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  document.getElementById("btnCopyFinger").onclick = ()=> { navigator.clipboard.writeText(m.fingerprint).then(()=>alert("Fingerprint copiado.")); };
+  document.getElementById("btnMakeQRCode").onclick = ()=> showQRForToken(tid);
+};
+
+document.getElementById("btnTransfer").onclick = ()=>{
+  const tid = selectMyTokens.value;
+  const to = document.getElementById("transferTo").value.trim();
+  if(!tid){ alert("Selecciona token a transferir."); return; }
+  if(!to){ alert("Ingresa nombre de cartera destino."); return; }
+  const meta = state.tokens[tid];
+  if(meta.owner !== state.me){ alert("No eres dueño del token."); return; }
+  // execute transfer
+  // remove from current owner tokens
+  const arr = state.wallets[state.me].tokens;
+  state.wallets[state.me].tokens = arr.filter(x=>x!==tid);
+  if(!state.wallets[to]) state.wallets[to] = {coins:0,tokens:[]};
+  state.wallets[to].tokens.push(tid);
+  meta.owner = to;
+  save(); renderOwner(); populateTokenSelectors(); alert(`Token ${tid} transferido a ${to} (simulado).`);
+};
+
+/* -------------------------
+   QR generation (simple SVG)
+   ------------------------- */
+function showQRForToken(tid){
+  const meta = state.tokens[tid];
+  if(!meta) return alert("Token no existe.");
+  const payload = JSON.stringify({tokenId:meta.tokenId, name:meta.name, owner:meta.owner, fp:meta.fingerprint});
+  // simple visual: data url of SVG showing JSON (not a real QR to avoid requiring library)
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><rect width='100%' height='100%' fill='#071426'/><text x='16' y='28' font-size='12' fill='#fff'>Token: ${meta.tokenId}</text><text x='16' y='48' font-size='12' fill='#fff'>Owner: ${meta.owner}</text><text x='16' y='68' font-size='10' fill='#fff'>FP: ${meta.fingerprint.slice(0,14)}...</text></svg>`;
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const w = window.open("");
+  w.document.title = "QR / Token " + meta.tokenId;
+  w.document.body.style.background = "#071426";
+  const img = w.document.createElement("img");
+  img.src = url; img.style.maxWidth = "100%"; img.style.display = "block"; img.style.margin = "18px auto";
+  w.document.body.appendChild(img);
+  const p = w.document.createElement("pre"); p.style.color="#fff"; p.style.padding="8px"; p.style.maxWidth="780px"; p.style.margin="8px"; p.textContent = payload;
+  w.document.body.appendChild(p);
+}
+
+/* -------------------------
+   Small experience: ruleta / spin
+   ------------------------- */
+const spinOutcomes = [
+  {text:"10% de descuento (cód: MATT10)", fn: (owner)=> giveDiscount(owner,"MATT10")},
+  {text:"5% de descuento (cód: GORRA5)", fn: (owner)=> giveDiscount(owner,"GORRA5")},
+  {text:"Nada, suerte para la próxima", fn: ()=>null},
+  {text:"20% VIP (si eres VIP)", fn: (owner)=>{
+    if(state.wallets[owner].vip) giveDiscount(owner,"VIP20"); else alert("Solo para VIPs. Hazte VIP para acceder a esta recompensa.");
+  }},
+  {text:"Prueba gratis: +20 mattCoin", fn: (owner)=> {
+    state.wallets[owner].coins += 20; save(); renderOwner();
+  }},
+];
+
+document.getElementById("btnSpin").onclick = ()=>{
+  if(!state.me){ alert("Selecciona cartera primero"); return; }
+  const i = Math.floor(Math.random()*spinOutcomes.length);
+  const outcome = spinOutcomes[i];
+  document.getElementById("spinResult").textContent = "Resultado: " + outcome.text;
+  outcome.fn(state.me);
+};
+
+function giveDiscount(owner, code){
+  // attach discount to wallet (list)
+  if(!state.wallets[owner].discounts) state.wallets[owner].discounts = [];
+  state.wallets[owner].discounts.push({code, issuedAt: formatTS()});
+  save(); renderOwner();
+  alert(`Descuento ${code} agregado a ${owner}`);
+}
+
+/* -------------------------
+   Simple helper: svg data url for placeholder images
+   ------------------------- */
+function svgDataUrl(w=220,h=140, label="ITEM"){
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><rect width='100%' height='100%' fill='#031926' rx='12'/><text x='50%' y='50%' fill='#9fb0c8' font-size='18' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif'>${label}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/* -------------------------
+   Utilities: inspector helpers
+   ------------------------- */
+function selectTokenInInspector(tid){
+  tokenInspector.value = tid;
+  tokenInspector.dispatchEvent(new Event('change'));
+}
+
+/* -------------------------
+   Init / mount
+   ------------------------- */
+function initAll(){
+  renderCatalog();
+  renderOwner();
+  populateTokenSelectors();
+  // wire simple UI
+  document.getElementById("btnShowMyTokens").onclick = ()=>{
+    if(!state.me) return alert("Selecciona cartera primero.");
+    const t = state.wallets[state.me].tokens || [];
+    if(!t.length) return alert("No tienes tokens.");
+    alert("Tus tokens:\n" + t.join("\n"));
+  };
+  document.getElementById("btnOpenVIPArea").onclick = ()=>{
+    if(!state.me) return alert("Selecciona cartera.");
+    if(!state.wallets[state.me].vip) return alert("Zona VIP: acceso denegado. Consigue el código VIP.");
+    alert("Bienvenido a la Zona VIP (simulada): desbloqueos para tus prendas.");
+  };
+  // click on owned tokens inspector auto-select
+  populateTokenSelectors();
+}
+initAll();
+
+</script>
+</body>
+</html>
